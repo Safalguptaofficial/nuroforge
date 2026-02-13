@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  # Database
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: crop_supply_chain
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Message Broker
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./ops/mosquitto/config:/mosquitto/config
+      - ./ops/mosquitto/data:/mosquitto/data
+      - ./ops/mosquitto/log:/mosquitto/log
+
+  # Cache / Queue
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  # Backend Services
+  auth-service:
+    build:
+      context: ./backend
+      dockerfile: auth-service/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/crop_supply_chain
+    depends_on:
+      - postgres
+
+  ingestion-service:
+    build:
+      context: ./backend
+      dockerfile: ingestion-service/Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/crop_supply_chain
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+    depends_on:
+      - postgres
+      - mosquitto
+
+  crop-service:
+    build:
+      context: ./backend
+      dockerfile: crop-service/Dockerfile
+    ports:
+      - "8002:8002"
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/crop_supply_chain
+    depends_on:
+      - postgres
+
+  ai-service:
+    build:
+      context: ./backend
+      dockerfile: ai-service/Dockerfile
+    ports:
+      - "8003:8003"
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/crop_supply_chain
+    depends_on:
+      - postgres
+
+  blockchain-service:
+    build:
+      context: ./backend
+      dockerfile: blockchain-service/Dockerfile
+    ports:
+      - "8004:8004"
+    environment:
+      - BLOCKCHAIN_URL=http://host.docker.internal:8545
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  postgres_data:

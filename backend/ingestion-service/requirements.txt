@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+paho-mqtt<2.0.0
+cryptography
+sqlalchemy
+psycopg2-binary
+pydantic
+eciespy
